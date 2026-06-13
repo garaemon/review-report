@@ -74,6 +74,10 @@ export function generateFromDiff(
   return { html: generateHtml(data), json: injectJson(data) };
 }
 
+// head is only honored when base is also given (base...head); with base alone
+// the range is base...HEAD, and with neither it is a working-tree diff. A
+// head without a base is not a meaningful range and falls through to the
+// working-tree diff.
 function buildDiffArgs(base?: string, head?: string): string[] {
   const baseArgs = ["diff", "--no-color", "-U3"];
   if (base !== undefined && head !== undefined) {
@@ -91,6 +95,9 @@ function resolveMetadata(options: FromDiffOptions, cwd: string): DiffMetadata {
     prNumber: options.metadata.prNumber,
     title: options.metadata.title || runGitOrDefault(["log", "-1", "--format=%s"], cwd, ""),
     author: options.metadata.author || runGitOrDefault(["log", "-1", "--format=%an"], cwd, ""),
+    // branchFrom echoes the base positional argument verbatim, and is empty for
+    // a working-tree diff (no base given). It is a display label, not a resolved
+    // merge-base.
     branchFrom: options.metadata.branchFrom || (options.base ?? ""),
     branchTo: options.metadata.branchTo || fallbackBranchTo,
     summary: options.metadata.summary,

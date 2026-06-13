@@ -17,7 +17,15 @@ const USAGE = [
 
 /** Parse arguments, dispatch to a subcommand, and return the process exit code. */
 export function main(argv: string[], cwd: string): number {
-  const parsed = parseCliArgs(argv);
+  let parsed: ReturnType<typeof parseCliArgs>;
+  try {
+    parsed = parseCliArgs(argv);
+  } catch (error) {
+    process.stderr.write(
+      (error instanceof Error ? error.message : String(error)) + "\n" + USAGE + "\n",
+    );
+    return 2;
+  }
   if (parsed.values.help || parsed.positionals.length === 0) {
     process.stdout.write(USAGE + "\n");
     return parsed.values.help ? 0 : 2;
@@ -71,6 +79,9 @@ function runFromJson(positionals: string[], values: CliValues): number {
 }
 
 function runFromDiff(positionals: string[], values: CliValues, cwd: string): number {
+  if (positionals.length > 2) {
+    process.stderr.write("Ignoring extra arguments after <base> <head>\n");
+  }
   const prNumber = parsePrNumber(values["pr-number"]);
   const result = generateFromDiff(
     {
@@ -93,12 +104,10 @@ function runFromDiff(positionals: string[], values: CliValues, cwd: string): num
 
 function writeDiffOutput(values: CliValues, result: { html: string; json: string }): void {
   if (values.out !== undefined) {
-    writeFileSync(values.out, result.html);
-    process.stderr.write("Wrote HTML to " + values.out + "\n");
+    writeFileWithLog(values.out, result.html, "HTML");
   }
   if (values["emit-json-out"] !== undefined) {
-    writeFileSync(values["emit-json-out"], result.json);
-    process.stderr.write("Wrote JSON to " + values["emit-json-out"] + "\n");
+    writeFileWithLog(values["emit-json-out"], result.json, "JSON");
   }
   if (values["emit-json"]) {
     process.stdout.write(result.json + "\n");
@@ -109,11 +118,15 @@ function writeDiffOutput(values: CliValues, result: { html: string; json: string
 
 function writeOutput(outPath: string | undefined, html: string): void {
   if (outPath !== undefined) {
-    writeFileSync(outPath, html);
-    process.stderr.write("Wrote HTML to " + outPath + "\n");
+    writeFileWithLog(outPath, html, "HTML");
     return;
   }
   process.stdout.write(html + "\n");
+}
+
+function writeFileWithLog(path: string, contents: string, label: string): void {
+  writeFileSync(path, contents);
+  process.stderr.write("Wrote " + label + " to " + path + "\n");
 }
 
 function parsePrNumber(raw: string | undefined): number {
@@ -121,8 +134,8 @@ function parsePrNumber(raw: string | undefined): number {
     return 0;
   }
   const value = Number(raw);
-  if (!Number.isFinite(value)) {
-    throw new Error("--pr-number must be a number");
+  if (!Number.isInteger(value) || value < 0) {
+    throw new Error("--pr-number must be a non-negative integer");
   }
   return value;
 }

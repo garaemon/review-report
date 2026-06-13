@@ -92,7 +92,14 @@
       __REVIEW_DATA__
     </script>
     <script type="text/babel" data-presets="react">
-      const { useState, useMemo, useEffect, useCallback } = React;
+      // This viewer is intentionally a single self-contained file: React, Babel,
+      // Tailwind and FontAwesome all load from a CDN and this script is
+      // transpiled in-browser, so the generated HTML has zero local build/runtime
+      // dependencies and opens directly in a browser. The review data is read
+      // from a separate application/json script tag (not interpolated into this
+      // script), which keeps Babel from ever parsing data strings that contain
+      // template-literal syntax (${...}).
+      const { useState, useMemo, useEffect, useCallback, useRef } = React;
 
       function readReviewData() {
         const element = document.getElementById("review-data");
@@ -175,7 +182,8 @@
       }
 
       // Map each step to the contiguous row span it annotates, so the diff can
-      // draw a labelled box around exactly the lines that step is about.
+      // draw a labelled box around exactly the lines that step is about. This is
+      // O(lines x steps), which is negligible for realistic PR-sized inputs.
       function computeRegions(file, steps) {
         return steps.map((step) => {
           let first = -1;
@@ -190,6 +198,9 @@
             }
           });
           if (first === -1) {
+            // No after-side line matched the step range. This is expected for a
+            // pure-deletion step (buildSkeletonSteps defaults its range to 1/1),
+            // so box the whole file rather than drawing nothing.
             return { step, first: 0, last: file.lines.length - 1 };
           }
           return { step, first, last };
@@ -241,7 +252,7 @@
         );
       }
 
-      function DiffCell({ cell, kind }) {
+      function DiffCellColumn({ cell, kind }) {
         if (cell === null) {
           return <div className="flex-1" style={{ background: "rgba(110,118,129,0.06)" }}></div>;
         }
@@ -263,13 +274,13 @@
 
       function rowCells(file, line) {
         if (file.isNewFile) {
-          return <DiffCell cell={line.right} kind="right" />;
+          return <DiffCellColumn cell={line.right} kind="right" />;
         }
         return (
           <React.Fragment>
-            <DiffCell cell={line.left} kind="left" />
+            <DiffCellColumn cell={line.left} kind="left" />
             <div className="w-px" style={{ background: "var(--gh-border)" }}></div>
-            <DiffCell cell={line.right} kind="right" />
+            <DiffCellColumn cell={line.right} kind="right" />
           </React.Fragment>
         );
       }
@@ -290,7 +301,15 @@
             }
           });
 
-          const region = regions.find((candidate) => index >= candidate.first && index <= candidate.last);
+          // A file may carry several steps whose row spans overlap. Prefer the
+          // active step's box so its highlight always renders on shared rows;
+          // otherwise the last matching region wins (instead of find's first).
+          const covering = regions.filter(
+            (candidate) => index >= candidate.first && index <= candidate.last,
+          );
+          const region =
+            covering.find((candidate) => candidate.step.id === activeStepId) ||
+            covering[covering.length - 1];
           const isActive = region !== undefined && region.step.id === activeStepId;
           const anchorId = isActive && region.first === index ? "tour-anchor" : undefined;
           const style = {};
@@ -529,6 +548,7 @@
         const [activeFile, setActiveFile] = useState(steps.length > 0 ? steps[0].file : firstFile);
         const [theme, setTheme] = useState("dark");
         const [collapsed, setCollapsed] = useState(() => new Set());
+        const pendingFileScroll = useRef(null);
 
         const stepFiles = useMemo(() => new Set(steps.map((step) => step.file)), [steps]);
         const activeStep = steps.length > 0 ? steps[stepIndex] : null;
@@ -585,10 +605,20 @@
           (path) => {
             setActiveFile(path);
             expandFile(path);
-            scrollToFile(path);
+            // Defer the scroll to a post-render effect: the file may still be
+            // collapsed (short) until the expand state flushes, so scrolling now
+            // would target the wrong element height.
+            pendingFileScroll.current = path;
           },
-          [scrollToFile, expandFile],
+          [expandFile],
         );
+
+        useEffect(() => {
+          if (pendingFileScroll.current !== null) {
+            scrollToFile(pendingFileScroll.current);
+            pendingFileScroll.current = null;
+          }
+        }, [collapsed, activeFile, scrollToFile]);
 
         const goToStep = useCallback(
           (nextIndex) => {

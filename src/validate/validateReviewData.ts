@@ -62,6 +62,12 @@ function collectFilesErrors(files: Record<string, unknown>, errors: string[]): v
     if (!FILE_STATUSES.includes(file.status as string)) {
       errors.push(scope + ".status must be one of " + FILE_STATUSES.join("|"));
     }
+    if (typeof file.additions !== "number") {
+      errors.push(scope + ".additions must be a number");
+    }
+    if (typeof file.deletions !== "number") {
+      errors.push(scope + ".deletions must be a number");
+    }
     if (typeof file.isNewFile !== "boolean") {
       errors.push(scope + ".isNewFile must be a boolean");
     }
@@ -116,6 +122,7 @@ function collectStepsErrors(
   if (!Array.isArray(steps)) {
     return;
   }
+  const seenIds = new Set<number>();
   steps.forEach((step, index) => {
     const scope = "steps[" + index + "]";
     if (!isRecord(step)) {
@@ -124,6 +131,10 @@ function collectStepsErrors(
     }
     if (typeof step.id !== "number") {
       errors.push(scope + ".id must be a number");
+    } else if (seenIds.has(step.id)) {
+      errors.push(scope + ".id must be unique");
+    } else {
+      seenIds.add(step.id);
     }
     if (typeof step.title !== "string") {
       errors.push(scope + ".title must be a string");
@@ -133,11 +144,23 @@ function collectStepsErrors(
     }
     if (typeof step.startLine !== "number" || typeof step.endLine !== "number") {
       errors.push(scope + ".startLine and endLine must be numbers");
+    } else if (step.endLine < step.startLine) {
+      errors.push(scope + ".endLine must be greater than or equal to startLine");
     }
     if (typeof step.file !== "string" || !(step.file in files)) {
       errors.push(scope + ".file must reference an existing files key");
     }
+    if (!isStringArray(step.focusPoints)) {
+      errors.push(scope + ".focusPoints must be an array of strings");
+    }
+    if (typeof step.explanation !== "string") {
+      errors.push(scope + ".explanation must be a string");
+    }
   });
+}
+
+function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((item) => typeof item === "string");
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

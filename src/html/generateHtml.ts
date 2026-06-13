@@ -19,7 +19,9 @@ const PLACEHOLDER = "__REVIEW_DATA__";
 export function generateHtml(data: ReviewData): string {
   const template = readTemplate();
   assertSinglePlaceholder(template);
-  return template.replace(PLACEHOLDER, injectJson(data));
+  // Use a replacer function so `$` sequences in the embedded JSON (e.g. `$&`,
+  // `$$`) are inserted verbatim rather than interpreted by String.replace.
+  return template.replace(PLACEHOLDER, () => injectJson(data));
 }
 
 function readTemplate(): string {

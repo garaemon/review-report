@@ -93,4 +93,55 @@ describe("parseUnifiedDiff", () => {
 
     expect(files["src/new.ts"].lines.map((line) => line.right?.lineNum)).toEqual([1, 2]);
   });
+
+  it("merges multiple hunks of one file with correct after-side numbering", () => {
+    const multiHunkDiff = [
+      "diff --git a/src/multi.ts b/src/multi.ts",
+      "index 1111111..2222222 100644",
+      "--- a/src/multi.ts",
+      "+++ b/src/multi.ts",
+      "@@ -1,3 +1,3 @@",
+      " line1",
+      "-line2",
+      "+line2b",
+      " line3",
+      "@@ -10,2 +10,3 @@",
+      " line10",
+      "+inserted",
+      " line11",
+      "",
+    ].join("\n");
+
+    const files = parseUnifiedDiff(multiHunkDiff);
+    const inserted = files["src/multi.ts"].lines.find((line) => line.right?.code === "inserted");
+
+    expect(inserted?.right?.lineNum).toBe(11);
+  });
+
+  it("skips a pure rename block that has no content hunk", () => {
+    const renameDiff = [
+      "diff --git a/old.ts b/new.ts",
+      "similarity index 100%",
+      "rename from old.ts",
+      "rename to new.ts",
+      "",
+    ].join("\n");
+
+    expect(Object.keys(parseUnifiedDiff(renameDiff))).toHaveLength(0);
+  });
+
+  it("skips a git-quoted path that is not stripped to a plain key", () => {
+    const quotedDiff = [
+      'diff --git "a/with space.ts" "b/with space.ts"',
+      "index 1111111..2222222 100644",
+      '--- "a/with space.ts"',
+      '+++ "b/with space.ts"',
+      "@@ -1,1 +1,1 @@",
+      "-a",
+      "+b",
+      "",
+    ].join("\n");
+
+    expect(Object.keys(parseUnifiedDiff(quotedDiff))).toHaveLength(0);
+  });
 });

@@ -62,6 +62,9 @@ function parseFileBlock(blockLines: string[]): FileBlock | null {
   return { status, isNewFile: status === "added", path, lines };
 }
 
+// Relies on git's extended header lines ("new file mode" / "deleted file mode"),
+// which `git diff` emits for added and deleted files; anything else is a
+// modification.
 function detectStatus(blockLines: string[]): FileStatus {
   if (blockLines.some((line) => line.startsWith("new file mode"))) {
     return "added";
@@ -72,6 +75,9 @@ function detectStatus(blockLines: string[]): FileStatus {
   return "modified";
 }
 
+// Known limitation: paths are read from the ---/+++ lines, so a pure rename
+// (which omits them) is skipped, and a path that git quotes because it contains
+// spaces or non-ASCII is returned with its surrounding quotes intact.
 function extractPath(blockLines: string[], status: FileStatus): string | null {
   const preferredPrefix = status === "deleted" ? "--- a/" : "+++ b/";
   const fallbackPrefix = status === "deleted" ? "+++ b/" : "--- a/";
@@ -101,6 +107,9 @@ function parseHunks(blockLines: string[]): DiffLine[] {
     index += 1;
     while (index < blockLines.length && !HUNK_HEADER.test(blockLines[index])) {
       const bodyLine = blockLines[index];
+      // Every well-formed hunk body line from `git diff` begins with +/-/space
+      // (a change/context line) or backslash (the no-newline marker). Anything
+      // else is non-diff noise from this block and is safely skipped.
       if (bodyLine.startsWith("+") || bodyLine.startsWith("-") || bodyLine.startsWith(" ")) {
         body.push(bodyLine);
       } else if (bodyLine.startsWith("\\")) {

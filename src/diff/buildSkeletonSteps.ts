@@ -39,6 +39,9 @@ function choosePriority(file: ReviewFile): Priority {
   return "medium";
 }
 
+// Returns the first..last added line as an approximate range. When additions
+// span several hunks this also covers the unchanged lines between them; that is
+// acceptable for a skeleton step that an AI is expected to refine afterwards.
 function findAddedRange(file: ReviewFile): { startLine: number; endLine: number } {
   const addedLineNumbers = file.lines
     .filter((line) => line.right?.type === "added")

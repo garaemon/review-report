@@ -53,4 +53,16 @@ describe("generateHtml", () => {
 
     expect(html).toContain("src/a.ts");
   });
+
+  it("preserves dollar replacement patterns in code strings", () => {
+    const data = makeData();
+    data.files["src/a.ts"].lines[0].right!.code = "const s = `$$ $& $\\` $'`;";
+
+    const html = generateHtml(data);
+    const match = html.match(
+      /<script id="review-data" type="application\/json">([\s\S]*?)<\/script>/,
+    );
+
+    expect(JSON.parse(match![1].trim())).toEqual(data);
+  });
 });

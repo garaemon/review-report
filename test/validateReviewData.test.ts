@@ -93,4 +93,58 @@ describe("validateReviewData", () => {
 
     expect(result.ok).toBe(false);
   });
+
+  it("reports an error when a step focusPoints is not an array", () => {
+    const data = makeValidData() as unknown as { steps: { focusPoints: unknown }[] };
+    data.steps[0].focusPoints = "point";
+
+    const result = validateReviewData(data);
+
+    expect(result.ok ? [] : result.errors).toContainEqual(
+      expect.stringContaining("steps[0].focusPoints"),
+    );
+  });
+
+  it("reports an error when a step explanation is missing", () => {
+    const data = makeValidData() as unknown as { steps: Record<string, unknown>[] };
+    delete data.steps[0].explanation;
+
+    const result = validateReviewData(data);
+
+    expect(result.ok ? [] : result.errors).toContainEqual(
+      expect.stringContaining("steps[0].explanation"),
+    );
+  });
+
+  it("reports an error when a file additions field is missing", () => {
+    const data = makeValidData() as unknown as { files: Record<string, Record<string, unknown>> };
+    delete data.files["src/a.ts"].additions;
+
+    const result = validateReviewData(data);
+
+    expect(result.ok ? [] : result.errors).toContainEqual(
+      expect.stringContaining('files["src/a.ts"].additions'),
+    );
+  });
+
+  it("reports an error when a step endLine is before startLine", () => {
+    const data = makeValidData();
+    data.steps[0].startLine = 5;
+    data.steps[0].endLine = 2;
+
+    const result = validateReviewData(data);
+
+    expect(result.ok ? [] : result.errors).toContainEqual(
+      expect.stringContaining("steps[0].endLine"),
+    );
+  });
+
+  it("reports an error when two steps share an id", () => {
+    const data = makeValidData();
+    data.steps = [data.steps[0], { ...data.steps[0] }];
+
+    const result = validateReviewData(data);
+
+    expect(result.ok ? [] : result.errors).toContainEqual(expect.stringContaining("steps[1].id"));
+  });
 });
