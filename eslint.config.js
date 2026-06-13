@@ -18,6 +18,7 @@ export default [
       "no-unused-vars": "off",
       "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_" }],
       "no-trailing-spaces": "error",
+      curly: ["error", "all"],
     },
   },
 ];
