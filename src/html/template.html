@@ -12,6 +12,7 @@
       rel="stylesheet"
       href="https://unpkg.com/@fortawesome/fontawesome-free@6.4.0/css/all.min.css"
     />
+    <script src="https://unpkg.com/@highlightjs/cdn-assets@11/highlight.min.js"></script>
     <style>
       :root {
         --gh-bg: #0d1117;
@@ -20,6 +21,15 @@
         --gh-text: #c9d1d9;
         --gh-muted: #8b949e;
         --gh-scroll: #30363d;
+        --hl-keyword: #ff7b72;
+        --hl-string: #a5d6ff;
+        --hl-comment: #8b949e;
+        --hl-number: #79c0ff;
+        --hl-function: #d2a8ff;
+        --hl-type: #ffa657;
+        --hl-tag: #7ee787;
+        --hl-attr: #79c0ff;
+        --hl-meta: #8b949e;
       }
       :root[data-theme="light"] {
         --gh-bg: #ffffff;
@@ -28,6 +38,60 @@
         --gh-text: #1f2328;
         --gh-muted: #656d76;
         --gh-scroll: #afb8c1;
+        --hl-keyword: #cf222e;
+        --hl-string: #0a3069;
+        --hl-comment: #6e7781;
+        --hl-number: #0550ae;
+        --hl-function: #8250df;
+        --hl-type: #953800;
+        --hl-tag: #116329;
+        --hl-attr: #0550ae;
+        --hl-meta: #6e7781;
+      }
+      .hljs-keyword,
+      .hljs-literal,
+      .hljs-symbol,
+      .hljs-doctag {
+        color: var(--hl-keyword);
+      }
+      .hljs-string,
+      .hljs-regexp,
+      .hljs-meta .hljs-string {
+        color: var(--hl-string);
+      }
+      .hljs-comment,
+      .hljs-quote {
+        color: var(--hl-comment);
+        font-style: italic;
+      }
+      .hljs-number {
+        color: var(--hl-number);
+      }
+      .hljs-title,
+      .hljs-title.function_,
+      .hljs-title.class_,
+      .hljs-section {
+        color: var(--hl-function);
+      }
+      .hljs-type,
+      .hljs-built_in {
+        color: var(--hl-type);
+      }
+      .hljs-name,
+      .hljs-selector-tag,
+      .hljs-tag {
+        color: var(--hl-tag);
+      }
+      .hljs-attr,
+      .hljs-attribute,
+      .hljs-property,
+      .hljs-variable,
+      .hljs-params,
+      .hljs-template-variable {
+        color: var(--hl-attr);
+      }
+      .hljs-meta {
+        color: var(--hl-meta);
       }
       .row-hover:hover {
         background: rgba(127, 127, 127, 0.14);
@@ -104,6 +168,51 @@
       function readReviewData() {
         const element = document.getElementById("review-data");
         return JSON.parse(element.textContent);
+      }
+
+      const LANGUAGE_BY_EXTENSION = {
+        ts: "typescript",
+        tsx: "typescript",
+        mts: "typescript",
+        cts: "typescript",
+        js: "javascript",
+        jsx: "javascript",
+        mjs: "javascript",
+        cjs: "javascript",
+        json: "json",
+        html: "xml",
+        xml: "xml",
+        css: "css",
+        md: "markdown",
+        yml: "yaml",
+        yaml: "yaml",
+        sh: "bash",
+      };
+
+      function languageForPath(path) {
+        const extension = path.slice(path.lastIndexOf(".") + 1).toLowerCase();
+        return LANGUAGE_BY_EXTENSION[extension] || null;
+      }
+
+      function escapeHtml(text) {
+        return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      }
+
+      // Returns safe token HTML: highlight.js escapes the code it tokenizes, and
+      // the fallback path escapes manually, so the result is never raw markup.
+      function highlightCode(code, language) {
+        if (code === "") {
+          return "";
+        }
+        const hl = window.hljs;
+        if (language && hl && hl.getLanguage(language)) {
+          try {
+            return hl.highlight(code, { language, ignoreIllegals: true }).value;
+          } catch (error) {
+            // fall through to escaped plain text
+          }
+        }
+        return escapeHtml(code);
       }
 
       const PRIORITY_STYLE = {
@@ -252,7 +361,7 @@
         );
       }
 
-      function DiffCellColumn({ cell, kind }) {
+      function DiffCellColumn({ cell, kind, language }) {
         if (cell === null) {
           return <div className="flex-1" style={{ background: "rgba(110,118,129,0.06)" }}></div>;
         }
@@ -266,26 +375,26 @@
             </span>
             <span className="mono text-[12px] diff-code flex-1 pl-2" data-kind={kind}>
               <span className="select-none" style={{ color: "var(--gh-muted)" }}>{marker} </span>
-              {cell.code}
+              <span dangerouslySetInnerHTML={{ __html: highlightCode(cell.code, language) }} />
             </span>
           </div>
         );
       }
 
-      function rowCells(file, line) {
+      function rowCells(file, line, language) {
         if (file.isNewFile) {
-          return <DiffCellColumn cell={line.right} kind="right" />;
+          return <DiffCellColumn cell={line.right} kind="right" language={language} />;
         }
         return (
           <React.Fragment>
-            <DiffCellColumn cell={line.left} kind="left" />
+            <DiffCellColumn cell={line.left} kind="left" language={language} />
             <div className="w-px" style={{ background: "var(--gh-border)" }}></div>
-            <DiffCellColumn cell={line.right} kind="right" />
+            <DiffCellColumn cell={line.right} kind="right" language={language} />
           </React.Fragment>
         );
       }
 
-      function DiffRows({ file, steps, activeStepId }) {
+      function DiffRows({ file, steps, activeStepId, language }) {
         const regions = computeRegions(file, steps);
         const rows = [];
         file.lines.forEach((line, index) => {
@@ -326,7 +435,7 @@
           }
           rows.push(
             <div key={index} id={anchorId} className="flex" style={style}>
-              {rowCells(file, line)}
+              {rowCells(file, line, language)}
             </div>,
           );
         });
@@ -338,6 +447,7 @@
       function FileDiff({ path, file, fileIndex, steps, activeStepId, collapsed, onToggleCollapse }) {
         const badge = STATUS_BADGE[file.status] || STATUS_BADGE.modified;
         const label = STATUS_LABEL[file.status] || "MODIFIED";
+        const language = languageForPath(path);
         return (
           <div id={"file-" + fileIndex} className="border-b" style={{ borderColor: "var(--gh-border)" }}>
             <button
@@ -365,7 +475,7 @@
                 {file.lines.length} lines hidden
               </div>
             ) : (
-              <DiffRows file={file} steps={steps} activeStepId={activeStepId} />
+              <DiffRows file={file} steps={steps} activeStepId={activeStepId} language={language} />
             )}
           </div>
         );
