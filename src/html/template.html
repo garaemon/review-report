@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="__REVIEW_LANG__">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -668,6 +668,15 @@
         useEffect(() => {
           document.documentElement.setAttribute("data-theme", theme);
         }, [theme]);
+
+        // Reflect the report's own title (already written in its language) in the
+        // browser tab, so the document title matches the report language without
+        // bundling translated UI strings into the template.
+        useEffect(() => {
+          if (data.title) {
+            document.title = data.title;
+          }
+        }, [data]);
 
         const toggleTheme = useCallback(() => {
           setTheme((current) => (current === "dark" ? "light" : "dark"));

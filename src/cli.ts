@@ -12,7 +12,7 @@ const USAGE = [
   "  review-report from-diff [<base>] [<head>] [-o out.html]",
   "                          [--emit-json] [--emit-json-out file]",
   "                          [--pr-number N] [--title S] [--author S]",
-  "                          [--branch-from S] [--branch-to S]",
+  "                          [--branch-from S] [--branch-to S] [--lang S]",
 ].join("\n");
 
 /** Parse arguments, dispatch to a subcommand, and return the process exit code. */
@@ -62,6 +62,7 @@ function parseCliArgs(argv: string[]) {
       author: { type: "string" },
       "branch-from": { type: "string" },
       "branch-to": { type: "string" },
+      lang: { type: "string" },
       help: { type: "boolean", short: "h" },
     },
   });
@@ -94,6 +95,7 @@ function runFromDiff(positionals: string[], values: CliValues, cwd: string): num
         branchFrom: values["branch-from"] ?? "",
         branchTo: values["branch-to"] ?? "",
         summary: "",
+        lang: values.lang ?? "en",
       },
     },
     cwd,

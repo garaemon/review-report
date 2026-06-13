@@ -21,6 +21,7 @@ const metadata = {
   branchFrom: "feature",
   branchTo: "main",
   summary: "summary",
+  lang: "en",
 };
 
 describe("assembleReviewData", () => {
@@ -52,5 +53,11 @@ describe("assembleReviewData", () => {
     const data = assembleReviewData(diff, metadata);
 
     expect(data.prNumber).toBe(5);
+  });
+
+  it("carries the provided lang onto the result", () => {
+    const data = assembleReviewData(diff, { ...metadata, lang: "ja" });
+
+    expect(data.lang).toBe("ja");
   });
 });

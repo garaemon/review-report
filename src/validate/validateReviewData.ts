@@ -54,6 +54,10 @@ function collectTopLevelErrors(input: Record<string, unknown>, errors: string[])
       errors.push(field + " must be a string");
     }
   }
+  // lang is optional (absent means "en"), but when present it must be a string.
+  if (input.lang !== undefined && typeof input.lang !== "string") {
+    errors.push("lang must be a string");
+  }
   if (!isRecord(input.files)) {
     errors.push("files must be an object");
   }

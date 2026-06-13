@@ -44,7 +44,15 @@ node dist/cli.js from-diff main HEAD -o review.html --emit-json-out review.json
 
 # Override metadata that git cannot supply.
 node dist/cli.js from-diff main HEAD --pr-number 412 --title "My change" -o review.html
+
+# Set the report language (BCP-47 tag) used for the document's lang attribute.
+node dist/cli.js from-diff main HEAD --lang ja -o review.html
 ```
+
+`--lang` defaults to `en` and only sets the document `lang` attribute; the
+on-screen UI labels stay in English. The report content (summary and steps) is
+whatever language you author it in. For `from-json`, set the optional top-level
+`lang` field in the JSON instead.
 
 With no refs, the working-tree diff is used. Branch comparisons use the
 three-dot (merge-base) range, matching pull-request semantics.

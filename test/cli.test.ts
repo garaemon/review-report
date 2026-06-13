@@ -46,4 +46,18 @@ describe("main", () => {
 
     expect(main(["from-diff", "--pr-number", "-1"], process.cwd())).toBe(2);
   });
+
+  it("emits the chosen lang in the from-diff JSON output", () => {
+    const chunks: string[] = [];
+    vi.spyOn(process.stdout, "write").mockImplementation((chunk: string | Uint8Array) => {
+      chunks.push(String(chunk));
+      return true;
+    });
+    vi.spyOn(process.stderr, "write").mockReturnValue(true);
+
+    const exitCode = main(["from-diff", "--lang", "ja", "--emit-json"], process.cwd());
+
+    expect(exitCode).toBe(0);
+    expect(chunks.join("")).toContain('"lang":"ja"');
+  });
 });
