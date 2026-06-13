@@ -1,5 +1,7 @@
 import type { Priority, ReviewFile, TourStep } from "../types.js";
 
+// Change-size thresholds (added + deleted line count) for the provisional
+// priority label.
 const LARGE_CHANGE_THRESHOLD = 100;
 const SMALL_CHANGE_THRESHOLD = 5;
 
@@ -7,8 +9,10 @@ const SMALL_CHANGE_THRESHOLD = 5;
  * Build a skeleton tour with one step per changed file.
  *
  * Focus points and explanations are intentionally left empty so that an AI can
- * enrich them afterwards (via the `--emit-json` round trip). Priority is a
- * tunable heuristic based on file novelty and change size.
+ * enrich them afterwards (via the `--emit-json` round trip). As a first pass,
+ * each step is given a high/medium/low priority label once, based purely on the
+ * number of changed lines (see {@link choosePriority}); this is a rough starting
+ * point meant to be refined during that enrichment, not a final judgement.
  *
  * @param files Map of changed files produced by {@link parseUnifiedDiff}.
  */
@@ -28,6 +32,12 @@ export function buildSkeletonSteps(files: Record<string, ReviewFile>): TourStep[
   });
 }
 
+// Assigns one provisional priority label from the change size:
+//   - high   : a brand-new file, or a large change (> 100 changed lines)
+//   - low    : a pure deletion (no additions), or a tiny change (< 5 lines)
+//   - medium : everything in between
+// This is a deliberately crude first cut; a reviewer or AI is expected to
+// re-prioritise during enrichment.
 function choosePriority(file: ReviewFile): Priority {
   const changeSize = file.additions + file.deletions;
   if (file.isNewFile || changeSize > LARGE_CHANGE_THRESHOLD) {
