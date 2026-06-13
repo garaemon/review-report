@@ -13,6 +13,8 @@ export interface DiffMetadata {
   branchFrom: string;
   branchTo: string;
   summary: string;
+  /** BCP-47 language tag for the report (e.g. "en", "ja"). */
+  lang: string;
 }
 
 /** Options for the from-diff command. */
@@ -43,6 +45,7 @@ export function assembleReviewData(diffText: string, metadata: DiffMetadata): Re
   );
 
   return {
+    lang: metadata.lang,
     prNumber: metadata.prNumber,
     title: metadata.title,
     author: metadata.author,
@@ -101,5 +104,6 @@ function resolveMetadata(options: FromDiffOptions, cwd: string): DiffMetadata {
     branchFrom: options.metadata.branchFrom || (options.base ?? ""),
     branchTo: options.metadata.branchTo || fallbackBranchTo,
     summary: options.metadata.summary,
+    lang: options.metadata.lang,
   };
 }

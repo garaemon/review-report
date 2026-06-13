@@ -69,6 +69,12 @@ export interface TourStep {
 
 /** Top-level review data embedded into the generated HTML. */
 export interface ReviewData {
+  /**
+   * BCP-47 language tag for the report (e.g. "en", "ja"). Drives the rendered
+   * document's `lang` attribute. Optional for backward compatibility; consumers
+   * treat an absent value as "en".
+   */
+  lang?: string;
   prNumber: number;
   title: string;
   author: string;

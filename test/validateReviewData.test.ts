@@ -139,6 +139,22 @@ describe("validateReviewData", () => {
     );
   });
 
+  it("accepts a review data object with a lang field", () => {
+    const data = { ...makeValidData(), lang: "ja" };
+
+    const result = validateReviewData(data);
+
+    expect(result.ok).toBe(true);
+  });
+
+  it("reports an error when lang is not a string", () => {
+    const data = { ...makeValidData(), lang: 42 };
+
+    const result = validateReviewData(data);
+
+    expect(result.ok ? [] : result.errors).toContainEqual(expect.stringContaining("lang"));
+  });
+
   it("reports an error when two steps share an id", () => {
     const data = makeValidData();
     data.steps = [data.steps[0], { ...data.steps[0] }];

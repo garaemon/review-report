@@ -54,6 +54,21 @@ describe("generateHtml", () => {
     expect(html).toContain("src/a.ts");
   });
 
+  it("sets the html lang attribute from the data lang field", () => {
+    const data = makeData();
+    data.lang = "ja";
+
+    const html = generateHtml(data);
+
+    expect(html).toContain('<html lang="ja">');
+  });
+
+  it("defaults the html lang attribute to en when no lang is given", () => {
+    const html = generateHtml(makeData());
+
+    expect(html).toContain('<html lang="en">');
+  });
+
   it("preserves dollar replacement patterns in code strings", () => {
     const data = makeData();
     data.files["src/a.ts"].lines[0].right!.code = "const s = `$$ $& $\\` $'`;";
