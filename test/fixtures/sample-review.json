@@ -1,0 +1,105 @@
+{
+  "prNumber": 412,
+  "title": "Improve order payment reliability with a Redis double-charge lock",
+  "author": "author-name",
+  "branchFrom": "feature/payment-lock",
+  "branchTo": "main",
+  "additions": 9,
+  "deletions": 2,
+  "changedFilesCount": 2,
+  "summary": "Introduce an idempotency lock backed by Redis so concurrent retries cannot charge an order twice, and thread the lock through the payment service.",
+  "files": {
+    "src/types/payment.ts": {
+      "status": "modified",
+      "additions": 3,
+      "deletions": 1,
+      "isNewFile": false,
+      "lines": [
+        {
+          "left": { "lineNum": 1, "type": "normal", "code": "export interface PaymentRequest {" },
+          "right": { "lineNum": 1, "type": "normal", "code": "export interface PaymentRequest {" }
+        },
+        {
+          "left": { "lineNum": 2, "type": "normal", "code": "  orderId: string;" },
+          "right": { "lineNum": 2, "type": "normal", "code": "  orderId: string;" }
+        },
+        {
+          "left": { "lineNum": 3, "type": "removed", "code": "  amount: number;" },
+          "right": { "lineNum": 3, "type": "added", "code": "  amount: number;" }
+        },
+        {
+          "left": null,
+          "right": { "lineNum": 4, "type": "added", "code": "  idempotencyKey: string;" }
+        },
+        {
+          "left": null,
+          "right": { "lineNum": 5, "type": "added", "code": "  retryCount?: number;" }
+        },
+        {
+          "left": { "lineNum": 4, "type": "normal", "code": "}" },
+          "right": { "lineNum": 6, "type": "normal", "code": "}" }
+        }
+      ]
+    },
+    "src/services/paymentLock.ts": {
+      "status": "added",
+      "additions": 6,
+      "deletions": 0,
+      "isNewFile": true,
+      "lines": [
+        {
+          "left": null,
+          "right": { "lineNum": 1, "type": "added", "code": "import { redis } from \"../redis.js\";" }
+        },
+        {
+          "left": null,
+          "right": { "lineNum": 2, "type": "added", "code": "" }
+        },
+        {
+          "left": null,
+          "right": { "lineNum": 3, "type": "added", "code": "export async function acquireLock(request: PaymentRequest) {" }
+        },
+        {
+          "left": null,
+          "right": { "lineNum": 4, "type": "added", "code": "  const key = 'idempotency:' + request.idempotencyKey;" }
+        },
+        {
+          "left": null,
+          "right": { "lineNum": 5, "type": "added", "code": "  return redis.set(key, '1', 'NX', 'EX', 60);" }
+        },
+        {
+          "left": null,
+          "right": { "lineNum": 6, "type": "added", "code": "}" }
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "id": 1,
+      "title": "Extend the payment request type",
+      "file": "src/types/payment.ts",
+      "priority": "high",
+      "startLine": 4,
+      "endLine": 5,
+      "focusPoints": [
+        "Is idempotencyKey required for every caller?",
+        "Should retryCount have an upper bound enforced elsewhere?"
+      ],
+      "explanation": "The data structure changes first because the lock logic depends on idempotencyKey being present on every PaymentRequest. Reviewing this before the service makes the downstream usage obvious."
+    },
+    {
+      "id": 2,
+      "title": "Add the Redis idempotency lock",
+      "file": "src/services/paymentLock.ts",
+      "priority": "high",
+      "startLine": 4,
+      "endLine": 5,
+      "focusPoints": [
+        "Does the 60 second TTL cover the worst-case payment latency?",
+        "Is the SET NX return value checked by the caller?"
+      ],
+      "explanation": "acquireLock uses SET NX so only the first concurrent request wins the lock, preventing a double charge. The key is built with plain string concatenation on purpose to avoid Babel template-literal pitfalls in the embedded viewer."
+    }
+  ]
+}

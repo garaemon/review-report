@@ -1,0 +1,673 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AI Code Review Tour Guide</title>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://unpkg.com/@tailwindcss/browser@4"></script>
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/@fortawesome/fontawesome-free@6.4.0/css/all.min.css"
+    />
+    <style>
+      :root {
+        --gh-bg: #0d1117;
+        --gh-panel: #161b22;
+        --gh-border: #21262d;
+        --gh-text: #c9d1d9;
+        --gh-muted: #8b949e;
+        --gh-scroll: #30363d;
+      }
+      :root[data-theme="light"] {
+        --gh-bg: #ffffff;
+        --gh-panel: #f6f8fa;
+        --gh-border: #d0d7de;
+        --gh-text: #1f2328;
+        --gh-muted: #656d76;
+        --gh-scroll: #afb8c1;
+      }
+      .row-hover:hover {
+        background: rgba(127, 127, 127, 0.14);
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: var(--gh-bg);
+        color: var(--gh-text);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      }
+      #root {
+        height: 100%;
+      }
+      .mono {
+        font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+      }
+      .diff-code {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        tab-size: 2;
+      }
+      .line-added {
+        background: rgba(46, 160, 67, 0.15);
+      }
+      .line-removed {
+        background: rgba(248, 81, 73, 0.15);
+      }
+      .num-added {
+        background: rgba(46, 160, 67, 0.3);
+      }
+      .num-removed {
+        background: rgba(248, 81, 73, 0.3);
+      }
+      .line-focus {
+        box-shadow: inset 3px 0 0 0 #58a6ff;
+        background: rgba(56, 139, 253, 0.12);
+      }
+      .line-dim {
+        opacity: 0.4;
+      }
+      .scrollbar {
+        scrollbar-color: var(--gh-scroll) transparent;
+      }
+      .scrollbar::-webkit-scrollbar {
+        width: 10px;
+        height: 10px;
+      }
+      .scrollbar::-webkit-scrollbar-track {
+        background: transparent;
+      }
+      .scrollbar::-webkit-scrollbar-thumb {
+        background: var(--gh-scroll);
+        border-radius: 6px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script id="review-data" type="application/json">
+      __REVIEW_DATA__
+    </script>
+    <script type="text/babel" data-presets="react">
+      const { useState, useMemo, useEffect, useCallback } = React;
+
+      function readReviewData() {
+        const element = document.getElementById("review-data");
+        return JSON.parse(element.textContent);
+      }
+
+      const PRIORITY_STYLE = {
+        high: { label: "HIGH", color: "#f85149", bg: "rgba(248,81,73,0.15)" },
+        medium: { label: "MEDIUM", color: "#d29922", bg: "rgba(210,153,34,0.15)" },
+        low: { label: "LOW", color: "#3fb950", bg: "rgba(63,185,80,0.15)" },
+      };
+
+      const STATUS_BADGE = {
+        added: { label: "A", color: "#3fb950" },
+        modified: { label: "M", color: "#d29922" },
+        deleted: { label: "D", color: "#f85149" },
+      };
+
+      function PriorityTag({ priority }) {
+        const style = PRIORITY_STYLE[priority] || PRIORITY_STYLE.medium;
+        return (
+          <span
+            className="mono text-[10px] font-bold px-2 py-0.5 rounded-full border"
+            style={{ color: style.color, background: style.bg, borderColor: style.color }}
+          >
+            {style.label}
+          </span>
+        );
+      }
+
+      function FileTree({ files, activeFile, stepFiles, onSelect, allCollapsed, onToggleAll }) {
+        const paths = Object.keys(files);
+        return (
+          <div className="h-full overflow-auto scrollbar border-r" style={{ borderColor: "var(--gh-border)" }}>
+            <div className="px-3 py-2 flex items-center justify-between">
+              <span className="text-xs uppercase tracking-wide" style={{ color: "var(--gh-muted)" }}>
+                Files changed ({paths.length})
+              </span>
+              <button
+                onClick={onToggleAll}
+                className="text-[11px] flex items-center gap-1 row-hover px-1.5 py-0.5 rounded"
+                style={{ color: "#58a6ff" }}
+              >
+                <i className={allCollapsed ? "fa-solid fa-angles-down" : "fa-solid fa-angles-up"}></i>
+                {allCollapsed ? "Expand all" : "Collapse all"}
+              </button>
+            </div>
+            {paths.map((path) => {
+              const file = files[path];
+              const badge = STATUS_BADGE[file.status] || STATUS_BADGE.modified;
+              const isActive = path === activeFile;
+              return (
+                <button
+                  key={path}
+                  onClick={() => onSelect(path)}
+                  className="w-full text-left px-3 py-1.5 flex items-center gap-2 text-sm row-hover"
+                  style={{ background: isActive ? "rgba(56,139,253,0.12)" : "transparent" }}
+                >
+                  <span className="mono font-bold w-3 text-center" style={{ color: badge.color }}>
+                    {badge.label}
+                  </span>
+                  <span className="truncate flex-1 mono text-xs">{path}</span>
+                  {stepFiles.has(path) ? (
+                    <i className="fa-solid fa-route text-[10px]" style={{ color: "#58a6ff" }}></i>
+                  ) : null}
+                  <span className="mono text-[10px]" style={{ color: "#3fb950" }}>+{file.additions}</span>
+                  <span className="mono text-[10px]" style={{ color: "#f85149" }}>-{file.deletions}</span>
+                </button>
+              );
+            })}
+          </div>
+        );
+      }
+
+      function regionColorOf(step, active) {
+        if (active) {
+          return "#58a6ff";
+        }
+        return (PRIORITY_STYLE[step.priority] || PRIORITY_STYLE.medium).color;
+      }
+
+      // Map each step to the contiguous row span it annotates, so the diff can
+      // draw a labelled box around exactly the lines that step is about.
+      function computeRegions(file, steps) {
+        return steps.map((step) => {
+          let first = -1;
+          let last = -1;
+          file.lines.forEach((line, index) => {
+            const rightNum = line.right ? line.right.lineNum : null;
+            if (rightNum !== null && rightNum >= step.startLine && rightNum <= step.endLine) {
+              if (first === -1) {
+                first = index;
+              }
+              last = index;
+            }
+          });
+          if (first === -1) {
+            return { step, first: 0, last: file.lines.length - 1 };
+          }
+          return { step, first, last };
+        });
+      }
+
+      function RegionLabel({ step, active }) {
+        const color = regionColorOf(step, active);
+        return (
+          <div
+            className="flex"
+            style={{
+              borderTop: "2px solid " + color,
+              borderLeft: "2px solid " + color,
+              borderRight: "2px solid " + color,
+              background: active ? "rgba(56,139,253,0.12)" : "rgba(110,118,129,0.08)",
+            }}
+          >
+            <div className="px-3 py-2 w-full min-w-0">
+              <div className="flex items-center gap-2 text-xs">
+                <span
+                  className="mono text-[10px] px-2 py-0.5 rounded-full shrink-0"
+                  style={{ background: color, color: "#0d1117", fontWeight: 700 }}
+                >
+                  Step {step.id}
+                </span>
+                <i className="fa-solid fa-robot shrink-0" style={{ color }}></i>
+                <span className="font-semibold truncate" style={{ color: "var(--gh-text)" }}>
+                  {step.title}
+                </span>
+                <PriorityTag priority={step.priority} />
+              </div>
+              {active ? (
+                <div className="mt-1.5">
+                  <p className="text-xs leading-relaxed" style={{ color: "var(--gh-muted)" }}>
+                    {step.explanation}
+                  </p>
+                  {step.focusPoints.length > 0 ? (
+                    <ul className="list-disc pl-5 text-xs mt-1 space-y-0.5" style={{ color: "var(--gh-muted)" }}>
+                      {step.focusPoints.map((point, index) => (
+                        <li key={index}>{point}</li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+          </div>
+        );
+      }
+
+      function DiffCell({ cell, kind }) {
+        if (cell === null) {
+          return <div className="flex-1" style={{ background: "rgba(110,118,129,0.06)" }}></div>;
+        }
+        const lineClass = cell.type === "added" ? "line-added" : cell.type === "removed" ? "line-removed" : "";
+        const numClass = cell.type === "added" ? "num-added" : cell.type === "removed" ? "num-removed" : "";
+        const marker = cell.type === "added" ? "+" : cell.type === "removed" ? "-" : " ";
+        return (
+          <div className={"flex-1 flex " + lineClass}>
+            <span className={"mono text-[11px] w-12 text-right pr-2 select-none shrink-0 " + numClass} style={{ color: "var(--gh-muted)" }}>
+              {cell.lineNum}
+            </span>
+            <span className="mono text-[12px] diff-code flex-1 pl-2" data-kind={kind}>
+              <span className="select-none" style={{ color: "var(--gh-muted)" }}>{marker} </span>
+              {cell.code}
+            </span>
+          </div>
+        );
+      }
+
+      function rowCells(file, line) {
+        if (file.isNewFile) {
+          return <DiffCell cell={line.right} kind="right" />;
+        }
+        return (
+          <React.Fragment>
+            <DiffCell cell={line.left} kind="left" />
+            <div className="w-px" style={{ background: "var(--gh-border)" }}></div>
+            <DiffCell cell={line.right} kind="right" />
+          </React.Fragment>
+        );
+      }
+
+      function DiffRows({ file, steps, activeStepId }) {
+        const regions = computeRegions(file, steps);
+        const rows = [];
+        file.lines.forEach((line, index) => {
+          regions.forEach((region) => {
+            if (region.first === index) {
+              rows.push(
+                <RegionLabel
+                  key={"region-" + region.step.id}
+                  step={region.step}
+                  active={region.step.id === activeStepId}
+                />,
+              );
+            }
+          });
+
+          const region = regions.find((candidate) => index >= candidate.first && index <= candidate.last);
+          const isActive = region !== undefined && region.step.id === activeStepId;
+          const anchorId = isActive && region.first === index ? "tour-anchor" : undefined;
+          const style = {};
+          if (region !== undefined) {
+            const color = regionColorOf(region.step, isActive);
+            style.borderLeft = "2px solid " + color;
+            style.borderRight = "2px solid " + color;
+            if (index === region.last) {
+              style.borderBottom = "2px solid " + color;
+            }
+            if (isActive) {
+              style.background = "rgba(56,139,253,0.08)";
+            }
+          }
+          rows.push(
+            <div key={index} id={anchorId} className="flex" style={style}>
+              {rowCells(file, line)}
+            </div>,
+          );
+        });
+        return rows;
+      }
+
+      const STATUS_LABEL = { added: "NEW", modified: "MODIFIED", deleted: "DELETED" };
+
+      function FileDiff({ path, file, fileIndex, steps, activeStepId, collapsed, onToggleCollapse }) {
+        const badge = STATUS_BADGE[file.status] || STATUS_BADGE.modified;
+        const label = STATUS_LABEL[file.status] || "MODIFIED";
+        return (
+          <div id={"file-" + fileIndex} className="border-b" style={{ borderColor: "var(--gh-border)" }}>
+            <button
+              onClick={onToggleCollapse}
+              className="sticky top-0 z-10 w-full px-4 py-2 border-y flex items-center gap-2 text-sm text-left row-hover"
+              style={{ background: "var(--gh-panel)", borderColor: "var(--gh-border)" }}
+            >
+              <i
+                className={collapsed ? "fa-solid fa-chevron-right" : "fa-solid fa-chevron-down"}
+                style={{ color: "var(--gh-muted)", width: "0.75rem" }}
+              ></i>
+              <i className="fa-regular fa-file-code" style={{ color: "var(--gh-muted)" }}></i>
+              <span className="mono truncate">{path}</span>
+              <span
+                className="mono text-[10px] px-2 py-0.5 rounded-full border shrink-0"
+                style={{ color: badge.color, borderColor: badge.color }}
+              >
+                {label}
+              </span>
+              <span className="ml-auto mono text-[11px] shrink-0" style={{ color: "#3fb950" }}>+{file.additions}</span>
+              <span className="mono text-[11px] shrink-0" style={{ color: "#f85149" }}>-{file.deletions}</span>
+            </button>
+            {collapsed ? (
+              <div className="px-4 py-2 text-xs mono" style={{ color: "var(--gh-muted)" }}>
+                {file.lines.length} lines hidden
+              </div>
+            ) : (
+              <DiffRows file={file} steps={steps} activeStepId={activeStepId} />
+            )}
+          </div>
+        );
+      }
+
+      function AllFilesDiff({ files, steps, activeStepId, collapsed, onToggleCollapse }) {
+        const entries = Object.entries(files);
+        return (
+          <div id="diff-scroll" className="flex-1 min-h-0 overflow-auto scrollbar">
+            {entries.map(([path, file], index) => (
+              <FileDiff
+                key={path}
+                path={path}
+                file={file}
+                fileIndex={index}
+                steps={steps.filter((step) => step.file === path)}
+                activeStepId={activeStepId}
+                collapsed={collapsed.has(path)}
+                onToggleCollapse={() => onToggleCollapse(path)}
+              />
+            ))}
+          </div>
+        );
+      }
+
+      function DiffTourBar({ steps, index, onPrev, onNext, onJump }) {
+        if (steps.length === 0) {
+          return null;
+        }
+        const step = steps[index];
+        return (
+          <div
+            className="shrink-0 border-b"
+            style={{ background: "var(--gh-panel)", borderColor: "var(--gh-border)" }}
+          >
+            <div className="px-4 py-2 flex items-center gap-3">
+              <i className="fa-solid fa-route shrink-0" style={{ color: "#58a6ff" }}></i>
+              <span className="text-xs uppercase tracking-wide shrink-0" style={{ color: "var(--gh-muted)" }}>
+                Review order
+              </span>
+              <span className="mono text-xs shrink-0" style={{ color: "var(--gh-muted)" }}>
+                {index + 1} / {steps.length}
+              </span>
+              <PriorityTag priority={step.priority} />
+              <span className="font-semibold text-sm truncate">{step.title}</span>
+              <span className="mono text-[11px] truncate" style={{ color: "var(--gh-muted)" }}>
+                {step.file}
+              </span>
+              <div className="ml-auto flex items-center gap-2 shrink-0">
+                <button
+                  onClick={onPrev}
+                  disabled={index === 0}
+                  className="px-2.5 py-1 rounded-md border text-xs disabled:opacity-40"
+                  style={{ borderColor: "var(--gh-border)" }}
+                >
+                  <i className="fa-solid fa-arrow-left"></i> Prev
+                </button>
+                <button
+                  onClick={onNext}
+                  disabled={index === steps.length - 1}
+                  className="px-2.5 py-1 rounded-md border text-xs disabled:opacity-40"
+                  style={{ borderColor: "var(--gh-border)" }}
+                >
+                  Next <i className="fa-solid fa-arrow-right"></i>
+                </button>
+              </div>
+            </div>
+            <div className="px-4 pb-2 flex items-center gap-1.5 flex-wrap">
+              {steps.map((tourStep, tourIndex) => {
+                const tagStyle = PRIORITY_STYLE[tourStep.priority] || PRIORITY_STYLE.medium;
+                const isCurrent = tourIndex === index;
+                return (
+                  <button
+                    key={tourStep.id}
+                    onClick={() => onJump(tourIndex)}
+                    title={tourStep.title}
+                    className="mono text-[10px] w-6 h-6 rounded-full border flex items-center justify-center shrink-0"
+                    style={{
+                      color: isCurrent ? "#0d1117" : tagStyle.color,
+                      background: isCurrent ? tagStyle.color : "transparent",
+                      borderColor: tagStyle.color,
+                      fontWeight: isCurrent ? 700 : 400,
+                    }}
+                  >
+                    {tourIndex + 1}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        );
+      }
+
+      function TourPanel({ steps, index, onJump }) {
+        if (steps.length === 0) {
+          return (
+            <div className="h-full border-l p-4 text-sm" style={{ borderColor: "var(--gh-border)", color: "var(--gh-muted)" }}>
+              No tour steps.
+            </div>
+          );
+        }
+        const step = steps[index];
+        return (
+          <div className="h-full border-l flex flex-col" style={{ borderColor: "var(--gh-border)" }}>
+            <div className="px-4 py-3 border-b" style={{ borderColor: "var(--gh-border)" }}>
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-xs uppercase tracking-wide" style={{ color: "var(--gh-muted)" }}>
+                  Tour step {index + 1} / {steps.length}
+                </span>
+                <PriorityTag priority={step.priority} />
+              </div>
+              <div className="font-semibold text-sm mb-1">{step.title}</div>
+              <div className="mono text-[11px]" style={{ color: "var(--gh-muted)" }}>{step.file}</div>
+            </div>
+            <div className="px-4 py-3 overflow-auto scrollbar flex-1">
+              <p className="text-sm leading-relaxed mb-3">{step.explanation}</p>
+              {step.focusPoints.length > 0 ? (
+                <div>
+                  <div className="text-xs mb-1" style={{ color: "var(--gh-muted)" }}>Focus points</div>
+                  <ul className="list-disc pl-5 text-sm space-y-1">
+                    {step.focusPoints.map((point, pointIndex) => (
+                      <li key={pointIndex}>{point}</li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+            </div>
+            <div className="px-4 py-2 border-t overflow-auto scrollbar" style={{ borderColor: "var(--gh-border)" }}>
+              {steps.map((tourStep, tourIndex) => (
+                <button
+                  key={tourStep.id}
+                  onClick={() => onJump(tourIndex)}
+                  className="w-full text-left px-2 py-1 rounded text-xs flex items-center gap-2 row-hover"
+                  style={{ background: tourIndex === index ? "rgba(56,139,253,0.12)" : "transparent" }}
+                >
+                  <span className="mono w-5 text-right" style={{ color: "var(--gh-muted)" }}>{tourIndex + 1}</span>
+                  <span className="truncate flex-1">{tourStep.title}</span>
+                  <PriorityTag priority={tourStep.priority} />
+                </button>
+              ))}
+            </div>
+          </div>
+        );
+      }
+
+      function Header({ data, theme, onToggleTheme }) {
+        return (
+          <div className="px-4 py-3 border-b" style={{ background: "var(--gh-panel)", borderColor: "var(--gh-border)" }}>
+            <div className="flex items-center gap-2">
+              <i className="fa-solid fa-code-pull-request" style={{ color: "#3fb950" }}></i>
+              <span className="font-semibold">{data.title}</span>
+              <span className="mono text-sm" style={{ color: "var(--gh-muted)" }}>#{data.prNumber}</span>
+              <button
+                onClick={onToggleTheme}
+                title="Toggle color theme"
+                className="ml-auto px-2.5 py-1 rounded-md border text-xs flex items-center gap-1.5 shrink-0 row-hover"
+                style={{ borderColor: "var(--gh-border)", color: "var(--gh-muted)" }}
+              >
+                <i className={theme === "dark" ? "fa-solid fa-sun" : "fa-solid fa-moon"}></i>
+                {theme === "dark" ? "Light" : "Dark"}
+              </button>
+            </div>
+            <div className="text-xs mt-1 flex items-center gap-3" style={{ color: "var(--gh-muted)" }}>
+              <span><i className="fa-regular fa-user"></i> {data.author}</span>
+              <span className="mono">{data.branchFrom} &rarr; {data.branchTo}</span>
+              <span style={{ color: "#3fb950" }}>+{data.additions}</span>
+              <span style={{ color: "#f85149" }}>-{data.deletions}</span>
+              <span>{data.changedFilesCount} files</span>
+            </div>
+            {data.summary ? <p className="text-sm mt-2">{data.summary}</p> : null}
+          </div>
+        );
+      }
+
+      function App() {
+        const data = useMemo(() => readReviewData(), []);
+        const steps = data.steps || [];
+        const firstFile = Object.keys(data.files)[0] || "";
+        const [stepIndex, setStepIndex] = useState(0);
+        const [activeFile, setActiveFile] = useState(steps.length > 0 ? steps[0].file : firstFile);
+        const [theme, setTheme] = useState("dark");
+        const [collapsed, setCollapsed] = useState(() => new Set());
+
+        const stepFiles = useMemo(() => new Set(steps.map((step) => step.file)), [steps]);
+        const activeStep = steps.length > 0 ? steps[stepIndex] : null;
+        const allPaths = Object.keys(data.files);
+        const allCollapsed = collapsed.size >= allPaths.length && allPaths.length > 0;
+
+        useEffect(() => {
+          document.documentElement.setAttribute("data-theme", theme);
+        }, [theme]);
+
+        const toggleTheme = useCallback(() => {
+          setTheme((current) => (current === "dark" ? "light" : "dark"));
+        }, []);
+
+        const toggleCollapse = useCallback((path) => {
+          setCollapsed((current) => {
+            const next = new Set(current);
+            if (next.has(path)) {
+              next.delete(path);
+            } else {
+              next.add(path);
+            }
+            return next;
+          });
+        }, []);
+
+        const expandFile = useCallback((path) => {
+          setCollapsed((current) => {
+            if (!current.has(path)) {
+              return current;
+            }
+            const next = new Set(current);
+            next.delete(path);
+            return next;
+          });
+        }, []);
+
+        const toggleCollapseAll = useCallback(() => {
+          setCollapsed((current) => (current.size >= allPaths.length ? new Set() : new Set(allPaths)));
+        }, [allPaths]);
+
+        const scrollToFile = useCallback(
+          (path) => {
+            const index = Object.keys(data.files).indexOf(path);
+            const element = document.getElementById("file-" + index);
+            if (element) {
+              element.scrollIntoView({ behavior: "smooth", block: "start" });
+            }
+          },
+          [data],
+        );
+
+        const selectFile = useCallback(
+          (path) => {
+            setActiveFile(path);
+            expandFile(path);
+            scrollToFile(path);
+          },
+          [scrollToFile, expandFile],
+        );
+
+        const goToStep = useCallback(
+          (nextIndex) => {
+            if (nextIndex < 0 || nextIndex >= steps.length) {
+              return;
+            }
+            setStepIndex(nextIndex);
+            setActiveFile(steps[nextIndex].file);
+            expandFile(steps[nextIndex].file);
+          },
+          [steps, expandFile],
+        );
+
+        useEffect(() => {
+          const handleKey = (event) => {
+            if (event.key === "ArrowRight") {
+              goToStep(stepIndex + 1);
+            } else if (event.key === "ArrowLeft") {
+              goToStep(stepIndex - 1);
+            }
+          };
+          window.addEventListener("keydown", handleKey);
+          return () => window.removeEventListener("keydown", handleKey);
+        }, [goToStep, stepIndex]);
+
+        useEffect(() => {
+          const anchor = document.getElementById("tour-anchor");
+          if (anchor) {
+            anchor.scrollIntoView({ behavior: "smooth", block: "center" });
+            return;
+          }
+          if (activeStep !== null) {
+            const index = Object.keys(data.files).indexOf(activeStep.file);
+            const element = document.getElementById("file-" + index);
+            if (element) {
+              element.scrollIntoView({ behavior: "smooth", block: "start" });
+            }
+          }
+        }, [stepIndex]);
+
+        return (
+          <div className="h-full flex flex-col">
+            <Header data={data} theme={theme} onToggleTheme={toggleTheme} />
+            <div className="flex-1 flex min-h-0">
+              <div className="w-72 shrink-0">
+                <FileTree
+                  files={data.files}
+                  activeFile={activeFile}
+                  stepFiles={stepFiles}
+                  onSelect={selectFile}
+                  allCollapsed={allCollapsed}
+                  onToggleAll={toggleCollapseAll}
+                />
+              </div>
+              <div className="flex-1 min-w-0 flex flex-col">
+                <DiffTourBar
+                  steps={steps}
+                  index={stepIndex}
+                  onPrev={() => goToStep(stepIndex - 1)}
+                  onNext={() => goToStep(stepIndex + 1)}
+                  onJump={goToStep}
+                />
+                <AllFilesDiff
+                  files={data.files}
+                  steps={steps}
+                  activeStepId={activeStep !== null ? activeStep.id : null}
+                  collapsed={collapsed}
+                  onToggleCollapse={toggleCollapse}
+                />
+              </div>
+              <div className="w-96 shrink-0">
+                <TourPanel steps={steps} index={stepIndex} onJump={goToStep} />
+              </div>
+            </div>
+          </div>
+        );
+      }
+
+      ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+    </script>
+  </body>
+</html>
