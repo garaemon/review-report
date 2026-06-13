@@ -1,3 +1,13 @@
+// This module is the trust boundary for the `from-json` path. The `from-diff`
+// path builds ReviewData itself and is always well-formed, but `from-json`
+// renders a JSON document written by a human or AI, whose shape is unknown.
+//
+// The generated HTML embeds that data and the in-browser React viewer reads it
+// directly, so a missing or wrong-typed field (e.g. a step whose focusPoints is
+// not an array, or a file whose additions is not a number) would not fail here
+// but would crash the viewer at render time in the browser. validateReviewData
+// catches every such schema violation up front at the CLI - with human-readable
+// error paths and a non-zero exit - so a broken document never reaches a browser.
 import type { ReviewData } from "../types.js";
 
 const FILE_STATUSES = ["modified", "added", "deleted"];
