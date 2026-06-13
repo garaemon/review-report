@@ -37,4 +37,10 @@ describe("injectJson", () => {
 
     expect(output).not.toContain("<!--");
   });
+
+  it("stays valid JSON when data contains an html comment opener", () => {
+    const data = { code: "<!doctype html>\n<!-- a comment -->" };
+
+    expect(JSON.parse(injectJson(data))).toEqual(data);
+  });
 });
