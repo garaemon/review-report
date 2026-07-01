@@ -7,6 +7,16 @@
     <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
     <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
     <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script>
+      // Force the classic JSX runtime. Newer @babel/standalone builds default
+      // preset-react to the automatic runtime, which prepends an ESM
+      // `import { jsx } from "react/jsx-runtime"`. Babel re-inserts the
+      // transformed code as a classic (non-module) script, so that import throws
+      // "Cannot use import statement outside a module" and the app never mounts.
+      Babel.registerPreset("react-classic", {
+        presets: [[Babel.availablePresets["react"], { runtime: "classic" }]],
+      });
+    </script>
     <script src="https://unpkg.com/@tailwindcss/browser@4"></script>
     <link
       rel="stylesheet"
@@ -155,7 +165,7 @@
     <script id="review-data" type="application/json">
       __REVIEW_DATA__
     </script>
-    <script type="text/babel" data-presets="react">
+    <script type="text/babel" data-presets="react-classic">
       // This viewer is intentionally a single self-contained file: React, Babel,
       // Tailwind and FontAwesome all load from a CDN and this script is
       // transpiled in-browser, so the generated HTML has zero local build/runtime
