@@ -46,6 +46,9 @@ export function assembleReviewData(diffText: string, metadata: DiffMetadata): Re
 
   return {
     lang: metadata.lang,
+    // Empty overview for the AI enrichment pass to fill in, mirroring the empty
+    // focusPoints/explanation on skeleton steps.
+    overview: { why: "", keyChanges: [], reviewFocus: [] },
     prNumber: metadata.prNumber,
     title: metadata.title,
     author: metadata.author,

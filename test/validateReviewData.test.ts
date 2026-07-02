@@ -163,4 +163,57 @@ describe("validateReviewData", () => {
 
     expect(result.ok ? [] : result.errors).toContainEqual(expect.stringContaining("steps[1].id"));
   });
+
+  it("accepts a review data object without an overview", () => {
+    const result = validateReviewData(makeValidData());
+
+    expect(result.ok).toBe(true);
+  });
+
+  it("accepts a valid overview", () => {
+    const data = {
+      ...makeValidData(),
+      overview: {
+        why: "why",
+        keyChanges: ["change"],
+        reviewFocus: ["focus"],
+      },
+    };
+
+    const result = validateReviewData(data);
+
+    expect(result.ok).toBe(true);
+  });
+
+  it("reports an error when overview is not an object", () => {
+    const data = { ...makeValidData(), overview: "nope" };
+
+    const result = validateReviewData(data);
+
+    expect(result.ok ? [] : result.errors).toContainEqual(expect.stringContaining("overview"));
+  });
+
+  it("reports an error when overview.why is not a string", () => {
+    const data = {
+      ...makeValidData(),
+      overview: { why: 1, keyChanges: [], reviewFocus: [] },
+    };
+
+    const result = validateReviewData(data);
+
+    expect(result.ok ? [] : result.errors).toContainEqual(expect.stringContaining("overview.why"));
+  });
+
+  it("reports an error when overview.keyChanges is not an array of strings", () => {
+    const data = {
+      ...makeValidData(),
+      overview: { why: "why", keyChanges: [1], reviewFocus: [] },
+    };
+
+    const result = validateReviewData(data);
+
+    expect(result.ok ? [] : result.errors).toContainEqual(
+      expect.stringContaining("overview.keyChanges"),
+    );
+  });
 });
