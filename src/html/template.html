@@ -631,6 +631,98 @@
         );
       }
 
+      function isOverviewEmpty(overview) {
+        return (
+          !overview.why &&
+          overview.keyChanges.length === 0 &&
+          overview.reviewFocus.length === 0
+        );
+      }
+
+      // One vertically stacked section of the overview. A fixed-width icon rail
+      // on the left keeps the eye moving straight down through the sections.
+      function OverviewSection({ icon, label, children }) {
+        return (
+          <div className="flex gap-3">
+            <i
+              className={icon + " mt-1 shrink-0 text-center"}
+              style={{ color: "#58a6ff", width: "1rem" }}
+            ></i>
+            <div className="min-w-0 flex-1">
+              <div
+                className="text-xs uppercase tracking-wide mb-0.5"
+                style={{ color: "var(--gh-muted)" }}
+              >
+                {label}
+              </div>
+              {children}
+            </div>
+          </div>
+        );
+      }
+
+      function OverviewSectionList({ items }) {
+        return (
+          <ul className="list-disc pl-5 text-sm space-y-0.5">
+            {items.map((item, index) => (
+              <li key={index}>{item}</li>
+            ))}
+          </ul>
+        );
+      }
+
+      // Bird's-eye intro shown above the tour, stacked vertically so the reader
+      // scans top-to-bottom. The top-level summary leads as the "what"; the
+      // overview adds why/key-changes/review-focus. Rendered only when the
+      // document carries a non-empty overview, so the from-diff skeleton (all
+      // fields blank) and older documents show nothing.
+      function OverviewPanel({ summary, overview }) {
+        const [open, setOpen] = useState(true);
+        if (!overview || isOverviewEmpty(overview)) {
+          return null;
+        }
+        return (
+          <div className="border-b" style={{ background: "var(--gh-bg)", borderColor: "var(--gh-border)" }}>
+            <button
+              onClick={() => setOpen((current) => !current)}
+              className="w-full px-4 py-2 flex items-center gap-2 text-left row-hover"
+              style={{ color: "var(--gh-muted)" }}
+            >
+              <i
+                className={open ? "fa-solid fa-chevron-down" : "fa-solid fa-chevron-right"}
+                style={{ width: "0.75rem" }}
+              ></i>
+              <i className="fa-solid fa-binoculars" style={{ color: "#58a6ff" }}></i>
+              <span className="text-xs uppercase tracking-wide">Overview</span>
+            </button>
+            {open ? (
+              <div className="px-4 pb-3 flex flex-col gap-3 max-w-3xl">
+                {summary ? (
+                  <OverviewSection icon="fa-solid fa-circle-info" label="Overview">
+                    <p className="text-sm leading-relaxed">{summary}</p>
+                  </OverviewSection>
+                ) : null}
+                {overview.why ? (
+                  <OverviewSection icon="fa-solid fa-lightbulb" label="Why">
+                    <p className="text-sm leading-relaxed">{overview.why}</p>
+                  </OverviewSection>
+                ) : null}
+                {overview.keyChanges.length > 0 ? (
+                  <OverviewSection icon="fa-solid fa-list-check" label="Key Changes">
+                    <OverviewSectionList items={overview.keyChanges} />
+                  </OverviewSection>
+                ) : null}
+                {overview.reviewFocus.length > 0 ? (
+                  <OverviewSection icon="fa-solid fa-magnifying-glass" label="Review Focus">
+                    <OverviewSectionList items={overview.reviewFocus} />
+                  </OverviewSection>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+        );
+      }
+
       function Header({ data, theme, onToggleTheme }) {
         return (
           <div className="px-4 py-3 border-b" style={{ background: "var(--gh-panel)", borderColor: "var(--gh-border)" }}>
@@ -655,7 +747,11 @@
               <span style={{ color: "#f85149" }}>-{data.deletions}</span>
               <span>{data.changedFilesCount} files</span>
             </div>
-            {data.summary ? <p className="text-sm mt-2">{data.summary}</p> : null}
+            {/* When an overview is present it leads the report, so the summary
+                paragraph is dropped to avoid a redundant wall of text. */}
+            {data.summary && (!data.overview || isOverviewEmpty(data.overview)) ? (
+              <p className="text-sm mt-2">{data.summary}</p>
+            ) : null}
           </div>
         );
       }
@@ -791,6 +887,7 @@
         return (
           <div className="h-full flex flex-col">
             <Header data={data} theme={theme} onToggleTheme={toggleTheme} />
+            <OverviewPanel summary={data.summary} overview={data.overview} />
             <div className="flex-1 flex min-h-0">
               <div className="w-72 shrink-0">
                 <FileTree

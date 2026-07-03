@@ -12,6 +12,8 @@ the change one step at a time, auto-scrolling and highlighting each target range
 ## Features
 
 - GitHub dark-theme UI (file tree, side-by-side diff, inline comments).
+- Optional overview: a collapsible panel above the tour that gives a bird's-eye
+  view of the change (what, why, key changes, review focus).
 - Guided tour: step through changes in dependency order with the on-screen
   buttons or the left/right arrow keys.
 - Inline AI review comments injected after the relevant changed lines.
@@ -33,7 +35,7 @@ The CLI has two subcommands.
 
 Reads a real git diff, builds the file data, and generates a skeleton tour with
 one step per file (focus points and explanations are left empty for an AI to
-fill in later).
+fill in later). It also emits an empty `overview` skeleton for the AI to fill.
 
 ```sh
 # Compare a base branch against HEAD and write the HTML.
@@ -72,6 +74,12 @@ node dist/cli.js from-json - < review.json > review.html   # read from stdin
 See `src/types.ts` for the authoritative type definitions. The top-level shape
 is `ReviewData` (PR metadata, a `files` map of side-by-side diff rows, and an
 ordered list of `steps`).
+
+`ReviewData.overview` is optional and complements `summary`: `summary` is the
+"what", and the overview's `why`, `keyChanges`, and `reviewFocus` fields render
+with it as stacked sections above the tour. The panel is hidden when every
+overview field is empty, so older documents and the unenriched skeleton show
+nothing (the summary then stays in the header).
 
 ## Development
 

@@ -60,4 +60,10 @@ describe("assembleReviewData", () => {
 
     expect(data.lang).toBe("ja");
   });
+
+  it("emits an empty overview skeleton for the AI to fill in", () => {
+    const data = assembleReviewData(diff, metadata);
+
+    expect(data.overview).toEqual({ why: "", keyChanges: [], reviewFocus: [] });
+  });
 });

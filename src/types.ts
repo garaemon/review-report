@@ -67,6 +67,21 @@ export interface TourStep {
   explanation: string;
 }
 
+/**
+ * Extra orientation shown above the tour, complementing the top-level
+ * {@link ReviewData.summary} (which serves as the "what"). Rendered as stacked
+ * sections. Optional so older documents and the from-diff skeleton (before AI
+ * enrichment) remain valid; the viewer hides the panel when every field is empty.
+ */
+export interface ReviewOverview {
+  /** "Why" section: the motivation or background behind the change. */
+  why: string;
+  /** "Key Changes" section: the main changes as bullet points. */
+  keyChanges: string[];
+  /** "Review Focus" section: aspects the reviewer should pay attention to. */
+  reviewFocus: string[];
+}
+
 /** Top-level review data embedded into the generated HTML. */
 export interface ReviewData {
   /**
@@ -75,6 +90,11 @@ export interface ReviewData {
    * treat an absent value as "en".
    */
   lang?: string;
+  /**
+   * Optional overview giving a bird's-eye view of the change, shown above the
+   * tour. Absent on older documents and the pre-enrichment skeleton.
+   */
+  overview?: ReviewOverview;
   prNumber: number;
   title: string;
   author: string;

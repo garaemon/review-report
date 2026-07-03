@@ -33,6 +33,7 @@ export function validateReviewData(input: unknown): ValidationResult {
   }
 
   collectTopLevelErrors(input, errors);
+  collectOverviewErrors(input.overview, errors);
   const files = isRecord(input.files) ? input.files : {};
   collectFilesErrors(files, errors);
   collectStepsErrors(input.steps, files, errors);
@@ -63,6 +64,27 @@ function collectTopLevelErrors(input: Record<string, unknown>, errors: string[])
   }
   if (!Array.isArray(input.steps)) {
     errors.push("steps must be an array");
+  }
+}
+
+// overview is optional, but when present every field must be well-typed so the
+// viewer can render it without runtime guards.
+function collectOverviewErrors(overview: unknown, errors: string[]): void {
+  if (overview === undefined) {
+    return;
+  }
+  if (!isRecord(overview)) {
+    errors.push("overview must be an object");
+    return;
+  }
+  if (typeof overview.why !== "string") {
+    errors.push("overview.why must be a string");
+  }
+  if (!isStringArray(overview.keyChanges)) {
+    errors.push("overview.keyChanges must be an array of strings");
+  }
+  if (!isStringArray(overview.reviewFocus)) {
+    errors.push("overview.reviewFocus must be an array of strings");
   }
 }
 
